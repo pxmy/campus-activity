@@ -44,7 +44,7 @@ with tab_import:
                         "INSERT OR IGNORE INTO registrations "
                         "(activity_id,student_id,status,created_at,attendance,task_score,feedback_at,practice_score) "
                         "VALUES (?,?,'registered',?,?,?,?,?)",
-                        (int(r["activity_id"]), r["student_id"], datetime.now().isoformat(timespec="seconds"),
+                        (int(r["activity_id"]), r["student_id"], datetime.now().isoformat(timespec="minutes"),
                          r["attendance"], None if r["task_score"] is None else int(r["task_score"]),
                          r["feedback_at"], None))
                 wconn.commit()

@@ -176,7 +176,7 @@ def call_tool(conn, user, name, args_json):
     conn.execute(
         "INSERT INTO tool_logs (ts,username,role,tool,args_json,ok,message,duration_ms) "
         "VALUES (?,?,?,?,?,?,?,?)",
-        (datetime.now().isoformat(timespec="seconds"), user["username"], user["role"],
+        (datetime.now().isoformat(timespec="minutes"), user["username"], user["role"],
          name, (args_json or "")[:500], ok, message, int((time.time() - started) * 1000)))
     conn.commit()
     return json.dumps({"ok": bool(ok), "result": result, "message": message},

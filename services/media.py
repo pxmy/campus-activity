@@ -325,7 +325,8 @@ def apply_signin(conn, activity_id, rows, raw_rows, start_time, username):
             if raw_v != new_v:
                 conn.execute(
                     "INSERT INTO corrections (activity_id,row_no,field,raw_value,"
-                    "corrected,corrected_by,ts) VALUES (?,?,?,?,?,?,datetime('now'))",
-                    (activity_id, r.get("seq", 0), f, raw_v, new_v, username))
+                    "corrected,corrected_by,ts) VALUES (?,?,?,?,?,?,?)",
+                    (activity_id, r.get("seq", 0), f, raw_v, new_v, username,
+                     datetime.now().isoformat(timespec="minutes")))
                 corrected += 1
     return {"written": written, "corrections": corrected}

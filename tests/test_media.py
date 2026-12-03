@@ -144,14 +144,18 @@ def test_apply_signin_writes_attendance_and_corrections(conn):
         "SELECT student_id,attendance FROM registrations")}
     assert att["2024010101"] == "late"     # 人工改成 14:01 → 迟到
     assert att["2024010102"] == "present"
-    corr = conn.execute("SELECT field,raw_value,corrected FROM corrections").fetchone()
+    corr = conn.execute("SELECT field,raw_value,corrected,ts FROM corrections").fetchone()
     assert (corr["field"], corr["raw_value"], corr["corrected"]) == (
         "sign_time", "14:00", "14:01")
+    # 时间戳统一为 YYYY-MM-DDTHH:MM（与指导书 4.2.2 一致，不用空格分隔或秒精度）
+    import re
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", corr["ts"]), corr["ts"]
 
 
 def test_export_corrections_bom(conn, tmp_path):
     conn.execute("INSERT INTO corrections(activity_id,row_no,field,raw_value,corrected,"
-                 "corrected_by,ts) VALUES(1,1,'name','甲(错)','甲','admin',datetime('now'))")
+                 "corrected_by,ts) VALUES(1,1,'name','甲(错)','甲','admin',?)",
+                 ("2026-11-27T07:18",))
     conn.commit()
     p = media.export_corrections(conn, 1, str(tmp_path / "修正记录.csv"))
     assert open(p, "rb").read(3) == b"\xef\xbb\xbf"  # 带 BOM

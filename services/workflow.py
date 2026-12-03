@@ -108,7 +108,7 @@ def step_archive(output_path, archive_dir, label):
 def run_workflow(conn, week_label, week_range=None, template_path=None,
                  output_dir="outputs", archive_dir="outputs/archive", llm_chat_text=None):
     """串联四步，写运行记录；任一步失败后续不执行，返回各步状态。"""
-    started = datetime.now().isoformat(timespec="seconds")
+    started = datetime.now().isoformat(timespec="minutes")
     steps = []
     out_dir = Path(output_dir)
     try:
