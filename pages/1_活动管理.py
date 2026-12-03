@@ -8,8 +8,15 @@ from services.activities import (STATUS_CN, change_status, get_activity,
 from services.auth import require_role
 from services.rules import RuleError
 
-# R6：时间统一用 YYYY-MM-DDTHH:MM 输入与显示，与库内存储和列表展示完全一致
-TIME_HINT = "格式 YYYY-MM-DDTHH:MM，例如 2026-12-05T14:00"
+# R6：时间统一用 YYYY-MM-DDTHH:MM。datetime_input 的 format 只控制日期部分，
+# 故设为 YYYY-MM-DD 横杠写法；控件下方另显示 ISO 标准值（即实际入库值），
+# 让选择交互与统一格式两者兼得。
+DATE_FORMAT = "YYYY-MM-DD"
+
+
+def iso_value(dt):
+    """把 datetime_input 的返回值转为统一入库格式 YYYY-MM-DDTHH:MM。"""
+    return dt.isoformat(timespec="minutes") if dt else ""
 
 st.set_page_config(page_title="活动管理", layout="wide")
 st.title("活动管理")
@@ -55,10 +62,9 @@ with tab_new:
     if edit_id != "— 新建活动 —":
         editing = get_activity(int(edit_id.split(" - ")[0]))
     base = datetime.now() + timedelta(days=3)
-    st.caption("时间统一用 " + TIME_HINT + "，与列表及库内格式一致。")
 
-    def default_time(field, fallback):
-        return editing[field] if editing else fallback.isoformat(timespec="minutes")
+    def default_dt(field, fallback):
+        return datetime.fromisoformat(editing[field]) if editing else fallback
 
     title = st.text_input("活动标题", value=editing["title"] if editing else "")
     category = st.selectbox("类别", categories,
@@ -67,22 +73,26 @@ with tab_new:
                               index=list(venues.keys()).index(editing["venue_name"])
                               if editing and editing["venue_name"] in venues else 0)
     col1, col2 = st.columns(2)
-    start = col1.text_input("开始时间", value=default_time("start_time", base),
-                            help=TIME_HINT)
-    end = col2.text_input("结束时间",
-                          value=default_time("end_time", base + timedelta(hours=2)),
-                          help=TIME_HINT)
-    deadline = st.text_input("报名截止时间",
-                             value=default_time("signup_deadline", base - timedelta(days=1)),
-                             help=TIME_HINT)
+    start = col1.datetime_input("开始时间", value=default_dt("start_time", base),
+                                format=DATE_FORMAT)
+    col1.caption("标准值 `%s`" % iso_value(start))
+    end = col2.datetime_input("结束时间", value=default_dt("end_time", base + timedelta(hours=2)),
+                              format=DATE_FORMAT)
+    col2.caption("标准值 `%s`" % iso_value(end))
+    deadline = st.datetime_input("报名截止时间",
+                                 value=default_dt("signup_deadline", base - timedelta(days=1)),
+                                 format=DATE_FORMAT)
+    st.caption("标准值 `%s`（以上为标准格式 YYYY-MM-DDTHH:MM，即实际入库值）"
+               % iso_value(deadline))
     cap = st.number_input("名额", min_value=1, max_value=venues[venue_name]["capacity"],
                           value=editing["capacity"] if editing else 30)
     desc = st.text_area("描述", value=editing["description"] if editing else "")
     if st.button("保存活动"):
-        # 用户输入原样交给业务层，由 normalize_iso_minute 统一校验并规范化
+        # 选择控件结果先转成统一格式，再交给业务层校验（双重保险）
         data = {
             "title": title, "category": category, "venue_id": venues[venue_name]["venue_id"],
-            "start_time": start, "end_time": end, "signup_deadline": deadline,
+            "start_time": iso_value(start), "end_time": iso_value(end),
+            "signup_deadline": iso_value(deadline),
             "capacity": int(cap), "description": desc,
         }
         if editing:
