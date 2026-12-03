@@ -2,10 +2,33 @@
 
 规则以 docs/业务规则.md 为准，本文件是全项目唯一的规则实现处。
 """
+import re
 from datetime import datetime, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 
 FEEDBACK_DAYS = 3  # 活动结束后几天内（含）提交反馈可得分
+
+# R6：全平台时间统一为 YYYY-MM-DDTHH:MM（分钟精度、T 分隔）
+ISO_MINUTE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")
+
+
+def normalize_iso_minute(value, label):
+    """把时间字符串规范为 YYYY-MM-DDTHH:MM；格式不符抛 RuleError。
+
+    这是入库前的最后一道闸：任何入口（页面、导入、接口）传入非标准写法都会被拒，
+    保证库里只存在可与字符串直接比较的时间。
+    """
+    s = str(value).strip() if value is not None else ""
+    if not s:
+        raise RuleError("%s不能为空" % label)
+    if not ISO_MINUTE_RE.match(s):
+        raise RuleError("%s格式必须为 YYYY-MM-DDTHH:MM（例如 2026-12-05T14:00），当前为：%s"
+                        % (label, s))
+    try:
+        datetime.fromisoformat(s)
+    except ValueError:
+        raise RuleError("%s不是有效日期时间：%s" % (label, s))
+    return s
 
 # 活动状态允许的转换（谁触发由页面层校验角色）
 STATUS_TRANSITIONS = {
@@ -45,8 +68,10 @@ def validate_activity(conn, title, category, venue_id, start_time, end_time,
     """
     if not title or not title.strip():
         raise RuleError("活动标题不能为空")
-    if not start_time or not end_time:
-        raise RuleError("开始时间和结束时间不能为空")
+    start_time = normalize_iso_minute(start_time, "开始时间")
+    end_time = normalize_iso_minute(end_time, "结束时间")
+    if signup_deadline:
+        signup_deadline = normalize_iso_minute(signup_deadline, "报名截止时间")
     if not start_time < end_time:
         raise RuleError("结束时间必须晚于开始时间")
     if signup_deadline and signup_deadline > start_time:

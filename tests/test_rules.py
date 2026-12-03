@@ -8,7 +8,8 @@ import pytest
 
 from services.rules import (
     RuleError, calc_practice_score, cancel_registration, can_transition,
-    find_venue_conflicts, overlaps, register, score_level, validate_activity,
+    find_venue_conflicts, normalize_iso_minute, overlaps, register, score_level,
+    validate_activity,
 )
 
 END = "2026-12-05T16:00"
@@ -133,6 +134,28 @@ def test_validate_activity_ok(conn):
                             "2026-12-05T16:00", "2026-12-05T18:00",
                             "2026-12-04T14:00", 100)
     assert got["title"] == "新活动"
+
+
+def test_validate_activity_rejects_non_iso_time(conn):
+    """活动保存必须拒绝非 YYYY-MM-DDTHH:MM 写法（R6 格式一致性）。"""
+    for bad in ["2026/12/5 14:00", "2026-12-05 14:00", "2026-12-05T14:00:30",
+                "2026-12-05 14:00:00"]:
+        with pytest.raises(RuleError, match="格式必须为 YYYY-MM-DDTHH:MM"):
+            validate_activity(conn, "新活动", "讲座", 1,
+                              bad, "2026-12-10T18:00", "2026-12-04T14:00", 100)
+
+
+def test_validate_activity_rejects_invalid_calendar_date(conn):
+    """格式对但日期非法（如 2 月 30 日）也要拒绝。"""
+    with pytest.raises(RuleError, match="不是有效日期时间"):
+        validate_activity(conn, "新活动", "讲座", 1,
+                          "2026-02-30T14:00", "2026-12-10T18:00",
+                          "2026-12-04T14:00", 100)
+
+
+def test_normalize_iso_minute_ok():
+    assert normalize_iso_minute("2026-12-05T14:00", "开始时间") == "2026-12-05T14:00"
+    assert normalize_iso_minute("  2026-12-05T14:00  ", "开始时间") == "2026-12-05T14:00"
 
 
 # ---------- 报名（事务与三项检查） ----------
